@@ -1,0 +1,1148 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>鼻炎祖玛：等我吃下这个药你就死定了</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f8eedc;
+      --ink: #4b3a54;
+      --muted: #7b6a7f;
+      --panel: rgba(255, 251, 241, 0.78);
+      --line: rgba(84, 62, 92, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 20% 18%, rgba(255, 255, 255, 0.54), transparent 24rem),
+        radial-gradient(circle at 82% 76%, rgba(147, 207, 180, 0.18), transparent 20rem),
+        var(--paper);
+      color: var(--ink);
+      font-family: ui-rounded, "SF Pro Rounded", "PingFang SC", "Hiragino Sans GB",
+        "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .hud {
+      position: fixed;
+      left: 50%;
+      z-index: 3;
+      width: min(94vw, 900px);
+      transform: translateX(-50%);
+      text-align: center;
+      pointer-events: none;
+    }
+
+    h1 {
+      top: 18px;
+      margin: 0;
+      padding: 11px 18px 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--panel);
+      box-shadow: 0 12px 28px rgba(82, 66, 43, 0.12);
+      font-size: clamp(18px, 3.1vw, 34px);
+      font-weight: 900;
+      letter-spacing: 0;
+      backdrop-filter: blur(10px);
+    }
+
+    .score {
+      top: 82px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: auto;
+      min-width: 130px;
+      padding: 8px 15px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(255, 253, 247, 0.66);
+      box-shadow: 0 8px 20px rgba(82, 66, 43, 0.08);
+      color: var(--muted);
+      font-size: 16px;
+      font-weight: 800;
+      backdrop-filter: blur(10px);
+    }
+
+    .status {
+      top: 128px;
+      display: none;
+      padding: 8px 18px;
+      border-radius: 999px;
+      color: #25845f;
+      font-size: clamp(20px, 3vw, 32px);
+      font-weight: 1000;
+      text-shadow: 0 2px 0 rgba(255, 255, 255, 0.75);
+    }
+
+    .status.is-visible {
+      display: block;
+    }
+
+    .alert {
+      top: 128px;
+      display: none;
+      padding: 7px 16px;
+      border-radius: 999px;
+      color: #d74d61;
+      font-size: clamp(18px, 2.6vw, 28px);
+      font-weight: 1000;
+      text-shadow: 0 2px 0 rgba(255, 255, 255, 0.78);
+    }
+
+    .alert.is-visible {
+      display: block;
+    }
+
+    .restart {
+      position: fixed;
+      left: 50%;
+      bottom: 72px;
+      z-index: 4;
+      display: none;
+      transform: translateX(-50%);
+      padding: 10px 18px 11px;
+      border: 1px solid rgba(84, 62, 92, 0.18);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.82);
+      box-shadow: 0 12px 26px rgba(82, 66, 43, 0.14);
+      color: var(--ink);
+      cursor: pointer;
+      font: 900 17px ui-rounded, "SF Pro Rounded", "PingFang SC", system-ui, sans-serif;
+      backdrop-filter: blur(10px);
+    }
+
+    .restart.is-visible {
+      display: inline-flex;
+    }
+
+    .help {
+      bottom: 18px;
+      padding: 11px 18px 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--panel);
+      box-shadow: 0 12px 28px rgba(82, 66, 43, 0.12);
+      color: #6a586f;
+      font-size: clamp(14px, 2.35vw, 20px);
+      font-weight: 800;
+      backdrop-filter: blur(10px);
+    }
+
+    canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      width: 100vw;
+      height: 100vh;
+      cursor: crosshair;
+      touch-action: manipulation;
+    }
+
+    @media (max-height: 620px) {
+      .score {
+        display: none;
+      }
+
+      .status {
+        top: 82px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game" aria-label="鼻炎版青蛙祖玛 Canvas 游戏"></canvas>
+  <h1 class="hud">鼻炎祖玛：等我吃下这个药你就死定了</h1>
+  <div id="score" class="hud score">分数：0 / 16</div>
+  <div id="status" class="hud status">太好了是氧气！</div>
+  <div id="alert" class="hud alert">鼻腔告急！</div>
+  <button id="restart" class="restart" type="button">重新开始</button>
+  <div class="hud help">点击方向发射药丸，同色对症才能消除鼻涕史莱姆</div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const canvas = document.getElementById("game");
+      const ctx = canvas.getContext("2d");
+      const scoreEl = document.getElementById("score");
+      const statusEl = document.getElementById("status");
+      const alertEl = document.getElementById("alert");
+      const restartBtn = document.getElementById("restart");
+
+      const COLORS = ["red", "blue", "green", "yellow"];
+      const PALETTE = {
+        red: "#ff5c71",
+        blue: "#5c9dff",
+        green: "#4fc985",
+        yellow: "#ffd65c",
+      };
+      const DISPLAY_SIZE = {
+        nose: 180,
+        slime: 52,
+        pill: 28,
+      };
+      const NOSTRIL_LOCAL = { x: -25, y: 43 };
+      const LOADED_PILL_OUTSET = 7;
+      const LOADED_PILL_SCALE = 1.5;
+      // 鼻涕围城模式的难度参数集中在这里，方便之后微调节奏。
+      const CONFIG = {
+        slimeCount: 22,
+        startRadius: 210,
+        radiusGap: 8,
+        angleGap: 0.42,
+        dangerRadius: 95,
+        rotateSpeed: 0.9075,
+        shrinkSpeed: 3.025,
+        totalTime: 60,
+        pillSpeed: 620,
+      };
+      const ASSET_FILES = {
+        noseBlocked: "nose-blocked.png",
+        noseClear: "nose-clear.png",
+        slimeRed: "slime-red.png",
+        slimeBlue: "slime-blue.png",
+        slimeGreen: "slime-green.png",
+        slimeYellow: "slime-yellow.png",
+        pillRed: "pill-red.png",
+        pillBlue: "pill-blue.png",
+        pillGreen: "pill-green.png",
+        pillYellow: "pill-yellow.png",
+      };
+
+      // First two paths are friendly when the assets folder sits beside index.html.
+      // The desktop paths match the folder described in the prompt when opened locally.
+      const ASSET_BASES = [
+        "hty-assets/",
+        "./hty-assets/",
+        "/Users/shinkle/Desktop/hty-assets/",
+        "file:///Users/shinkle/Desktop/hty-assets/",
+      ];
+
+      const images = {};
+      const game = {
+        width: 0,
+        height: 0,
+        dpr: 1,
+        center: { x: 0, y: 0 },
+        score: 0,
+        totalSlimes: CONFIG.slimeCount,
+        timeLeft: CONFIG.totalTime,
+        state: "playing",
+        won: false,
+        lost: false,
+        loaded: false,
+        nextColor: randomColor(),
+        orbitAngle: 0,
+        ringRadius: 190,
+        feedbackTexts: [],
+        nearestRadius: Infinity,
+        pointer: {
+          seen: false,
+          x: 0,
+          y: 0,
+        },
+        nose: {
+          angle: 0,
+          targetAngle: 0,
+          recoil: 0,
+          recoilX: 0,
+          recoilY: 0,
+          shakeSeed: Math.random() * 100,
+        },
+        audio: null,
+        slimes: [],
+        pills: [],
+        particles: [],
+        puffs: [],
+        stars: [],
+        breezes: [],
+        lastTime: performance.now(),
+      };
+
+      preloadAssets().then(() => {
+        game.loaded = true;
+        resetGame();
+        requestAnimationFrame(loop);
+      });
+
+      window.addEventListener("resize", () => {
+        resizeCanvas();
+        layoutSlimes();
+      });
+
+      canvas.addEventListener("pointermove", (event) => {
+        if (!game.loaded || game.state !== "playing") return;
+        trackPointer(event);
+      });
+
+      canvas.addEventListener("pointerleave", () => {
+        game.pointer.seen = false;
+      });
+
+      canvas.addEventListener("pointerdown", (event) => {
+        if (!game.loaded || game.state !== "playing") return;
+
+        const target = trackPointer(event);
+        firePill(target);
+      });
+
+      restartBtn.addEventListener("click", () => {
+        ensureAudio();
+        resetGame();
+      });
+
+      function preloadAssets() {
+        const jobs = Object.entries(ASSET_FILES).map(([key, filename]) =>
+          loadImageWithFallbacks(filename).then((entry) => {
+            images[key] = entry;
+          })
+        );
+        return Promise.all(jobs);
+      }
+
+      function loadImageWithFallbacks(filename) {
+        let index = 0;
+
+        return new Promise((resolve) => {
+          const tryNext = () => {
+            if (index >= ASSET_BASES.length) {
+              console.warn(`缺失图片素材：${filename}`);
+              resolve({ ok: false, img: null, filename, src: "" });
+              return;
+            }
+
+            const src = ASSET_BASES[index] + filename;
+            const img = new Image();
+            img.onload = () => resolve({ ok: true, img, filename, src });
+            img.onerror = () => {
+              index += 1;
+              tryNext();
+            };
+            img.src = src;
+          };
+
+          tryNext();
+        });
+      }
+
+      function resetGame() {
+        resizeCanvas();
+        game.score = 0;
+        game.totalSlimes = CONFIG.slimeCount;
+        game.timeLeft = CONFIG.totalTime;
+        game.state = "playing";
+        game.won = false;
+        game.lost = false;
+        game.nextColor = randomColor();
+        game.orbitAngle = 0;
+        game.feedbackTexts = [];
+        game.nearestRadius = Infinity;
+        game.pointer.seen = false;
+        game.pointer.x = game.center.x;
+        game.pointer.y = game.center.y + game.ringRadius;
+        game.nose.angle = 0;
+        game.nose.targetAngle = 0;
+        game.nose.recoil = 0;
+        game.nose.recoilX = 0;
+        game.nose.recoilY = 0;
+        game.pills = [];
+        game.particles = [];
+        game.puffs = [];
+        game.stars = [];
+        game.breezes = [];
+        statusEl.classList.remove("is-visible");
+        alertEl.classList.remove("is-visible");
+        restartBtn.classList.remove("is-visible");
+
+        game.slimes = Array.from({ length: game.totalSlimes }, (_, index) => ({
+          id: index,
+          color: randomColor(),
+          angle: -Math.PI / 2 + index * CONFIG.angleGap,
+          orbitRadius: CONFIG.startRadius + index * CONFIG.radiusGap,
+          alive: true,
+          size: DISPLAY_SIZE.slime,
+          wobble: Math.random() * Math.PI * 2,
+          x: 0,
+          y: 0,
+        }));
+
+        layoutSlimes();
+        updateScore();
+      }
+
+      function resizeCanvas() {
+        game.dpr = Math.min(window.devicePixelRatio || 1, 2);
+        game.width = Math.max(320, window.innerWidth);
+        game.height = Math.max(440, window.innerHeight);
+        canvas.width = Math.round(game.width * game.dpr);
+        canvas.height = Math.round(game.height * game.dpr);
+        canvas.style.width = `${game.width}px`;
+        canvas.style.height = `${game.height}px`;
+        ctx.setTransform(game.dpr, 0, 0, game.dpr, 0, 0);
+        game.center.x = game.width / 2;
+        game.center.y = game.height / 2 + 16;
+      }
+
+      function layoutSlimes() {
+        if (!game.slimes.length) return;
+
+        game.ringRadius = Math.max(
+          CONFIG.startRadius + CONFIG.radiusGap * CONFIG.slimeCount,
+          Math.min(game.width, game.height) * 0.32
+        );
+        updateSlimePositions(0);
+      }
+
+      function updateSlimePositions(time) {
+        game.nearestRadius = Infinity;
+
+        game.slimes.forEach((slime) => {
+          if (!slime.alive) return;
+
+          // 简化祖玛螺旋：每颗史莱姆用自己的角度和半径算出当前位置。
+          const breath = Math.sin(time * 3.4 + slime.wobble) * 3.5;
+          const radius = slime.orbitRadius + breath;
+          slime.x = game.center.x + Math.cos(slime.angle) * radius;
+          slime.y = game.center.y + Math.sin(slime.angle) * radius;
+          game.nearestRadius = Math.min(game.nearestRadius, slime.orbitRadius);
+        });
+      }
+
+      function advanceSlimes(dt) {
+        for (const slime of game.slimes) {
+          if (!slime.alive) continue;
+          slime.angle += CONFIG.rotateSpeed * dt;
+          slime.orbitRadius -= CONFIG.shrinkSpeed * dt;
+        }
+      }
+
+      function firePill(target) {
+        ensureAudio();
+        const nostril = getNostrilPosition();
+        const dx = target.x - nostril.x;
+        const dy = target.y - nostril.y;
+        const length = Math.hypot(dx, dy) || 1;
+        const speed = CONFIG.pillSpeed;
+        const shotAngle = Math.atan2(dy, dx);
+        game.nose.targetAngle = normalizeAngle(shotAngle - Math.PI / 2);
+        game.nose.recoil = 13;
+        game.nose.recoilX = -(dx / length);
+        game.nose.recoilY = -(dy / length);
+        playSound("fire");
+
+        game.pills.push({
+          x: nostril.x,
+          y: nostril.y,
+          vx: (dx / length) * speed,
+          vy: (dy / length) * speed,
+          color: game.nextColor,
+          radius: DISPLAY_SIZE.pill / 2,
+          rotation: shotAngle,
+        });
+
+        game.nextColor = randomColor();
+      }
+
+      function loop(now) {
+        const dt = Math.min((now - game.lastTime) / 1000, 0.033);
+        game.lastTime = now;
+        update(dt, now / 1000);
+        draw(now / 1000);
+        requestAnimationFrame(loop);
+      }
+
+      function update(dt, time) {
+        if (game.state === "playing") {
+          game.timeLeft = Math.max(0, game.timeLeft - dt);
+          advanceSlimes(dt);
+          updateScore();
+        }
+        updateSlimePositions(time);
+        updateNose(dt);
+
+        for (const pill of game.pills) {
+          pill.x += pill.vx * dt;
+          pill.y += pill.vy * dt;
+        }
+
+        if (game.state === "playing") {
+          handleCollisions();
+          if (game.state === "playing") checkDanger();
+        }
+
+        game.pills = game.pills.filter((pill) =>
+          pill.x > -70 && pill.x < game.width + 70 && pill.y > -70 && pill.y < game.height + 70 && !pill.dead
+        );
+
+        updateTransient(game.particles, dt);
+        updateTransient(game.puffs, dt);
+        updateFeedbackTexts(dt);
+        updateWinEffects(dt, time);
+      }
+
+      function updateNose(dt) {
+        if (game.pointer.seen && !game.won) {
+          aimNoseAt(game.pointer);
+        }
+
+        let delta = normalizeAngle(game.nose.targetAngle - game.nose.angle);
+        game.nose.angle = normalizeAngle(game.nose.angle + delta * Math.min(1, dt * 9));
+        game.nose.recoil = Math.max(0, game.nose.recoil - dt * 38);
+      }
+
+      function trackPointer(event) {
+        const rect = canvas.getBoundingClientRect();
+        game.pointer.seen = true;
+        game.pointer.x = event.clientX - rect.left;
+        game.pointer.y = event.clientY - rect.top;
+        aimNoseAt(game.pointer);
+        return game.pointer;
+      }
+
+      function aimNoseAt(target) {
+        const nostril = getRestingNostrilPosition();
+        const dx = target.x - nostril.x;
+        const dy = target.y - nostril.y;
+        if (Math.hypot(dx, dy) < 8) return;
+        game.nose.targetAngle = normalizeAngle(Math.atan2(dy, dx) - Math.PI / 2);
+      }
+
+      function updateFeedbackTexts(dt) {
+        for (const text of game.feedbackTexts) {
+          text.age += dt;
+          text.y += text.vy * dt;
+          text.vy -= dt * 14;
+          text.scale += dt * 0.72;
+        }
+
+        for (let i = game.feedbackTexts.length - 1; i >= 0; i -= 1) {
+          if (game.feedbackTexts[i].age >= game.feedbackTexts[i].life) {
+            game.feedbackTexts.splice(i, 1);
+          }
+        }
+      }
+
+      function updateTransient(list, dt) {
+        for (const item of list) {
+          item.age += dt;
+          item.x += item.vx * dt;
+          item.y += item.vy * dt;
+          item.vx *= 0.97;
+          item.vy *= 0.97;
+        }
+        for (let i = list.length - 1; i >= 0; i -= 1) {
+          if (list[i].age >= list[i].life) list.splice(i, 1);
+        }
+      }
+
+      function handleCollisions() {
+        for (const pill of game.pills) {
+          if (pill.dead) continue;
+
+          const hit = game.slimes.find((slime) => {
+            if (!slime.alive) return false;
+            return Math.hypot(pill.x - slime.x, pill.y - slime.y) < slime.size / 2 + pill.radius;
+          });
+
+          if (!hit) continue;
+
+          pill.dead = true;
+          if (hit.color === pill.color) {
+            removeSlime(hit, true);
+            spawnFeedbackText(hit.x, hit.y - 28, "对症！", "#36a978");
+            playSound("pop");
+            updateScore();
+            checkWin();
+          } else {
+            spawnPuff(pill.x, pill.y);
+            spawnFeedbackText(pill.x, pill.y - 24, "药不对症！", "#d74d61");
+            playSound("miss");
+          }
+        }
+      }
+
+      function removeSlime(slime, countScore) {
+        if (!slime.alive) return false;
+
+        slime.alive = false;
+        if (countScore) game.score += 1;
+        spawnParticles(slime.x, slime.y, slime.color);
+        return true;
+      }
+
+      function checkWin() {
+        if (game.slimes.some((slime) => slime.alive)) return;
+
+        game.state = "won";
+        game.won = true;
+        game.lost = false;
+        alertEl.classList.remove("is-visible");
+        statusEl.textContent = "鼻炎今日缓解成功！通气了！";
+        statusEl.classList.add("is-visible");
+        restartBtn.classList.add("is-visible");
+        spawnWinEffects();
+        playSound("win");
+      }
+
+      function checkDanger() {
+        if (game.nearestRadius <= CONFIG.dangerRadius) {
+          loseGame();
+          return;
+        }
+
+        if (game.timeLeft <= 0) {
+          loseGame();
+          return;
+        }
+
+        alertEl.classList.toggle("is-visible", game.nearestRadius < 130);
+      }
+
+      function loseGame() {
+        if (game.state !== "playing") return;
+
+        game.state = "lost";
+        game.lost = true;
+        game.won = false;
+        game.pills = [];
+        alertEl.classList.remove("is-visible");
+        statusEl.textContent = "鼻涕包围了鼻子！呼吸失败！";
+        statusEl.classList.add("is-visible");
+        restartBtn.classList.add("is-visible");
+        wrapRemainingSlimesAroundNose();
+        spawnPuff(game.center.x, game.center.y);
+        playSound("miss");
+      }
+
+      function wrapRemainingSlimesAroundNose() {
+        const alive = game.slimes.filter((slime) => slime.alive);
+        const count = Math.max(1, alive.length);
+
+        alive.forEach((slime, index) => {
+          slime.angle = (Math.PI * 2 * index) / count - Math.PI / 2;
+          slime.orbitRadius = CONFIG.dangerRadius + 8 + (index % 3) * 8;
+          slime.size = DISPLAY_SIZE.slime * 1.08;
+          slime.x = game.center.x + Math.cos(slime.angle) * slime.orbitRadius;
+          slime.y = game.center.y + Math.sin(slime.angle) * slime.orbitRadius;
+        });
+      }
+
+      function spawnFeedbackText(x, y, label, color) {
+        game.feedbackTexts.push({
+          x,
+          y,
+          label,
+          color,
+          age: 0,
+          life: 0.9,
+          scale: 0.7,
+          vy: -28,
+        });
+      }
+
+      function spawnParticles(x, y, color) {
+        for (let i = 0; i < 22; i += 1) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 70 + Math.random() * 210;
+          game.particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            age: 0,
+            life: 0.45 + Math.random() * 0.45,
+            size: 4 + Math.random() * 7,
+            color,
+          });
+        }
+      }
+
+      function spawnPuff(x, y) {
+        for (let i = 0; i < 12; i += 1) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 28 + Math.random() * 85;
+          game.puffs.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 20,
+            age: 0,
+            life: 0.38 + Math.random() * 0.28,
+            size: 12 + Math.random() * 16,
+          });
+        }
+      }
+
+      function spawnWinEffects() {
+        game.stars = Array.from({ length: 28 }, (_, index) => ({
+          angle: (Math.PI * 2 * index) / 28,
+          radius: 138 + Math.random() * 92,
+          size: 7 + Math.random() * 9,
+          spin: Math.random() * Math.PI * 2,
+          speed: 0.45 + Math.random() * 0.6,
+        }));
+
+        game.breezes = Array.from({ length: 8 }, (_, index) => ({
+          side: index % 2 === 0 ? -1 : 1,
+          offset: index * 0.22,
+          y: game.center.y + 38 + Math.random() * 34,
+        }));
+      }
+
+      function updateWinEffects(dt, time) {
+        if (!game.won) return;
+
+        for (const star of game.stars) {
+          star.angle += dt * star.speed;
+          star.spin += dt * 2.6;
+        }
+
+        for (const breeze of game.breezes) {
+          breeze.offset = (breeze.offset + dt * 0.25) % 1;
+          breeze.y = game.center.y + 42 + Math.sin(time * 2 + breeze.offset * 8) * 18;
+        }
+      }
+
+      function draw(time) {
+        clear();
+        drawSoftStage();
+
+        if (!game.loaded) {
+          drawLoading();
+          return;
+        }
+
+        if (game.won) drawBreezes(time);
+        if (game.lost) {
+          drawNose();
+          drawSlimes(time);
+        } else {
+          drawSlimes(time);
+          drawNose();
+        }
+        drawLoadedPill();
+        drawPills();
+        drawParticles();
+        drawPuffs();
+        drawFeedbackTexts();
+        if (game.won) drawStars(time);
+      }
+
+      function clear() {
+        ctx.clearRect(0, 0, game.width, game.height);
+      }
+
+      function drawSoftStage() {
+        const gradient = ctx.createRadialGradient(
+          game.center.x,
+          game.center.y,
+          40,
+          game.center.x,
+          game.center.y,
+          Math.min(game.width, game.height) * 0.55
+        );
+        gradient.addColorStop(0, "rgba(255,255,255,0.56)");
+        gradient.addColorStop(0.62, "rgba(255,255,255,0.16)");
+        gradient.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, game.width, game.height);
+      }
+
+      function drawLoading() {
+        ctx.fillStyle = "#6a586f";
+        ctx.font = "800 22px ui-rounded, system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("药丸装填中...", game.center.x, game.center.y);
+      }
+
+      function drawSlimes(time) {
+        for (const slime of game.slimes) {
+          if (!slime.alive) continue;
+
+          const scale = 1 + Math.sin(time * 4.4 + slime.wobble) * 0.07;
+          const entry = images[toAssetKey("slime", slime.color)];
+          drawImageFit(entry, slime.x, slime.y, slime.size * scale, slime.size / scale, 0, () => {
+            drawSlimeFallback(slime.x, slime.y, slime.color, scale);
+          });
+        }
+      }
+
+      function drawNose() {
+        const entry = images[game.won ? "noseClear" : "noseBlocked"];
+        const pose = getNosePose();
+        drawImageFit(entry, pose.x, pose.y, DISPLAY_SIZE.nose, DISPLAY_SIZE.nose, pose.angle, () => {
+          drawNoseFallback(game.won);
+        });
+      }
+
+      function drawLoadedPill() {
+        if (game.state !== "playing") return;
+
+        const pos = getLoadedPillPosition();
+        const entry = images[toAssetKey("pill", game.nextColor)];
+        const loadedPillSize = DISPLAY_SIZE.pill * LOADED_PILL_SCALE;
+        ctx.save();
+        ctx.globalAlpha = 0.98;
+        drawImageFit(entry, pos.x, pos.y, loadedPillSize, loadedPillSize, game.nose.angle + Math.PI / 2, () => {
+          drawPillFallback(pos.x, pos.y, game.nextColor, loadedPillSize, game.nose.angle + Math.PI / 2);
+        });
+        ctx.restore();
+      }
+
+      function drawPills() {
+        for (const pill of game.pills) {
+          const entry = images[toAssetKey("pill", pill.color)];
+          drawImageFit(entry, pill.x, pill.y, DISPLAY_SIZE.pill, DISPLAY_SIZE.pill, pill.rotation, () => {
+            drawPillFallback(pill.x, pill.y, pill.color, DISPLAY_SIZE.pill, pill.rotation);
+          });
+        }
+      }
+
+      function drawParticles() {
+        for (const particle of game.particles) {
+          const t = particle.age / particle.life;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, 1 - t);
+          ctx.fillStyle = PALETTE[particle.color];
+          ctx.beginPath();
+          ctx.arc(particle.x, particle.y, particle.size * (1 - t * 0.25), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "rgba(255,255,255,0.72)";
+          ctx.beginPath();
+          ctx.arc(particle.x - particle.size * 0.18, particle.y - particle.size * 0.22, particle.size * 0.28, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function drawPuffs() {
+        for (const puff of game.puffs) {
+          const t = puff.age / puff.life;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, 0.5 - t * 0.5);
+          ctx.fillStyle = "#d8d0dc";
+          ctx.beginPath();
+          ctx.arc(puff.x, puff.y, puff.size * (0.45 + t), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function drawFeedbackTexts() {
+        for (const text of game.feedbackTexts) {
+          const t = text.age / text.life;
+          const alpha = Math.max(0, 1 - t);
+          const pop = 1 + Math.sin(Math.min(t, 0.35) * Math.PI) * 0.35;
+
+          ctx.save();
+          ctx.translate(text.x, text.y);
+          ctx.scale(text.scale * pop, text.scale * pop);
+          ctx.globalAlpha = alpha;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.lineJoin = "round";
+          ctx.font = "1000 30px ui-rounded, system-ui, sans-serif";
+          ctx.lineWidth = 7;
+          ctx.strokeStyle = "rgba(255,255,255,0.94)";
+          ctx.strokeText(text.label, 0, 0);
+          ctx.fillStyle = text.color;
+          ctx.fillText(text.label, 0, 0);
+          ctx.restore();
+        }
+      }
+
+      function drawStars(time) {
+        ctx.save();
+        ctx.fillStyle = "#ffd85c";
+        ctx.strokeStyle = "rgba(143, 102, 24, 0.25)";
+        ctx.lineWidth = 2;
+
+        for (const star of game.stars) {
+          const x = game.center.x + Math.cos(star.angle) * star.radius;
+          const y = game.center.y + Math.sin(star.angle) * star.radius + Math.sin(time * 2.2 + star.angle) * 8;
+          drawStar(x, y, star.size, star.spin);
+        }
+
+        ctx.restore();
+      }
+
+      function drawBreezes(time) {
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.lineWidth = 8;
+
+        for (const breeze of game.breezes) {
+          const startX = game.center.x + breeze.side * 42;
+          const travel = 72 + breeze.offset * 90;
+          const x = startX + breeze.side * travel;
+          const alpha = Math.sin(breeze.offset * Math.PI);
+          ctx.globalAlpha = 0.22 + alpha * 0.38;
+          ctx.strokeStyle = "#92d8c4";
+          ctx.beginPath();
+          ctx.moveTo(startX, breeze.y);
+          ctx.bezierCurveTo(
+            x - breeze.side * 58,
+            breeze.y - 36 * Math.sin(time + breeze.offset),
+            x - breeze.side * 28,
+            breeze.y + 32,
+            x,
+            breeze.y
+          );
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      function drawImageFit(entry, centerX, centerY, boxWidth, boxHeight, rotation, fallback) {
+        if (entry && entry.ok && entry.img) {
+          const naturalWidth = entry.img.naturalWidth || entry.img.width || boxWidth;
+          const naturalHeight = entry.img.naturalHeight || entry.img.height || boxHeight;
+          const scale = Math.min(boxWidth / naturalWidth, boxHeight / naturalHeight);
+          const drawWidth = naturalWidth * scale;
+          const drawHeight = naturalHeight * scale;
+
+          ctx.save();
+          ctx.translate(centerX, centerY);
+          ctx.rotate(rotation);
+          ctx.drawImage(entry.img, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+          ctx.restore();
+          return;
+        }
+        fallback();
+      }
+
+      function drawSlimeFallback(x, y, color, scale) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(scale, 1 / scale);
+        ctx.globalAlpha = 0.88;
+        const gradient = ctx.createRadialGradient(-9, -12, 4, 0, 0, 31);
+        gradient.addColorStop(0, "rgba(255,255,255,0.86)");
+        gradient.addColorStop(0.22, PALETTE[color]);
+        gradient.addColorStop(1, "rgba(80,60,88,0.24)");
+        ctx.fillStyle = gradient;
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 27, 24, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,0.72)";
+        ctx.beginPath();
+        ctx.ellipse(-9, -10, 8, 5, -0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawNoseFallback(clear) {
+        const pose = getNosePose();
+        ctx.save();
+        ctx.translate(pose.x, pose.y);
+        ctx.rotate(pose.angle);
+        ctx.fillStyle = clear ? "#ff9fb4" : "#8b7d9b";
+        ctx.strokeStyle = clear ? "#c96f85" : "#6f637d";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(0, -82);
+        ctx.bezierCurveTo(58, -70, 84, -4, 53, 62);
+        ctx.bezierCurveTo(24, 88, -24, 88, -53, 62);
+        ctx.bezierCurveTo(-84, -4, -58, -70, 0, -82);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "rgba(255,255,255,0.34)";
+        ctx.beginPath();
+        ctx.ellipse(-28, -34, 18, 11, -0.7, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = clear ? "#8f4458" : "#44374f";
+        ctx.beginPath();
+        ctx.ellipse(-28, 42, 18, 13, 0.08, 0, Math.PI * 2);
+        ctx.ellipse(28, 42, 18, 13, -0.08, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (!clear) {
+          ctx.strokeStyle = "rgba(69, 55, 79, 0.6)";
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.arc(-22, 4, 13, Math.PI * 0.12, Math.PI * 0.88);
+          ctx.arc(22, 4, 13, Math.PI * 0.12, Math.PI * 0.88);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawPillFallback(x, y, color, size, rotation) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rotation);
+        ctx.fillStyle = PALETTE[color];
+        ctx.strokeStyle = "rgba(76,56,84,0.22)";
+        ctx.lineWidth = 2;
+        roundRect(-size / 2, -size * 0.31, size, size * 0.62, size * 0.31);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "rgba(255,255,255,0.76)";
+        ctx.fillRect(-1.5, -size * 0.27, 3, size * 0.54);
+        ctx.beginPath();
+        ctx.ellipse(-size * 0.19, -size * 0.12, size * 0.13, size * 0.07, -0.45, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawStar(x, y, radius, rotation) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rotation);
+        ctx.beginPath();
+        for (let i = 0; i < 10; i += 1) {
+          const r = i % 2 === 0 ? radius : radius * 0.48;
+          const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+          const px = Math.cos(angle) * r;
+          const py = Math.sin(angle) * r;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function roundRect(x, y, width, height, radius) {
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + width, y, x + width, y + height, radius);
+        ctx.arcTo(x + width, y + height, x, y + height, radius);
+        ctx.arcTo(x, y + height, x, y, radius);
+        ctx.arcTo(x, y, x + width, y, radius);
+        ctx.closePath();
+      }
+
+      function getNostrilPosition() {
+        const pose = getNosePose();
+        return rotateLocalPoint(pose, NOSTRIL_LOCAL.x, NOSTRIL_LOCAL.y);
+      }
+
+      function getRestingNostrilPosition() {
+        const pose = {
+          x: game.center.x,
+          y: game.center.y,
+          angle: game.nose.angle,
+        };
+        return rotateLocalPoint(pose, NOSTRIL_LOCAL.x, NOSTRIL_LOCAL.y);
+      }
+
+      function getLoadedPillPosition() {
+        const pose = getNosePose();
+        return rotateLocalPoint(
+          pose,
+          NOSTRIL_LOCAL.x,
+          NOSTRIL_LOCAL.y + LOADED_PILL_OUTSET
+        );
+      }
+
+      function rotateLocalPoint(pose, localX, localY) {
+        const cos = Math.cos(pose.angle);
+        const sin = Math.sin(pose.angle);
+        return {
+          x: pose.x + localX * cos - localY * sin,
+          y: pose.y + localX * sin + localY * cos,
+        };
+      }
+
+      function getNosePose() {
+        const warningShake = !game.won && game.nearestRadius < 160
+          ? Math.max(1.2, (160 - game.nearestRadius) * 0.055)
+          : 0;
+        const shakeX = Math.sin(performance.now() * 0.04 + game.nose.shakeSeed) * warningShake;
+        const shakeY = Math.cos(performance.now() * 0.037 + game.nose.shakeSeed) * warningShake;
+        return {
+          x: game.center.x + shakeX,
+          y: game.center.y + shakeY,
+          angle: game.nose.angle + (game.won ? 0 : Math.sin(performance.now() * 0.041) * 0.018),
+        };
+      }
+
+      function updateScore() {
+        scoreEl.textContent = `分数：${game.score} / ${game.totalSlimes}  ·  ${Math.ceil(game.timeLeft)}秒`;
+      }
+
+      function randomColor() {
+        return COLORS[Math.floor(Math.random() * COLORS.length)];
+      }
+
+      function toAssetKey(kind, color) {
+        return `${kind}${color[0].toUpperCase()}${color.slice(1)}`;
+      }
+
+      function normalizeAngle(angle) {
+        while (angle > Math.PI) angle -= Math.PI * 2;
+        while (angle < -Math.PI) angle += Math.PI * 2;
+        return angle;
+      }
+
+      function ensureAudio() {
+        if (game.audio) {
+          if (game.audio.state === "suspended") game.audio.resume();
+          return;
+        }
+
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) return;
+        game.audio = new AudioContext();
+      }
+
+      function playSound(type) {
+        if (!game.audio) return;
+
+        const now = game.audio.currentTime;
+        if (type === "fire") {
+          beep(420, 0.045, "triangle", 0.06, now);
+          beep(680, 0.055, "sine", 0.045, now + 0.035);
+        } else if (type === "pop") {
+          beep(720, 0.05, "sine", 0.07, now);
+          beep(1040, 0.07, "triangle", 0.055, now + 0.04);
+        } else if (type === "miss") {
+          beep(150, 0.09, "sawtooth", 0.04, now);
+        } else if (type === "win") {
+          [523, 659, 784, 1046].forEach((freq, index) => {
+            beep(freq, 0.12, "sine", 0.055, now + index * 0.08);
+          });
+        }
+      }
+
+      function beep(frequency, duration, type, volume, startTime) {
+        if (!game.audio) return;
+
+        const oscillator = game.audio.createOscillator();
+        const gain = game.audio.createGain();
+        oscillator.type = type;
+        oscillator.frequency.setValueAtTime(frequency, startTime);
+        oscillator.frequency.exponentialRampToValueAtTime(frequency * 1.08, startTime + duration);
+        gain.gain.setValueAtTime(0.0001, startTime);
+        gain.gain.exponentialRampToValueAtTime(volume, startTime + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+        oscillator.connect(gain);
+        gain.connect(game.audio.destination);
+        oscillator.start(startTime);
+        oscillator.stop(startTime + duration + 0.02);
+      }
+    })();
+  </script>
+</body>
+</html>
